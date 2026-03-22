@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>プロンプトメーカー</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface2: #f0f2f8;
+    --border: #dde1ee;
+    --text: #1a1d2e;
+    --muted: #8890b0;
+    --what:  #e8472a;
+    --why:   #e8920a;
+    --who:   #18a85a;
+    --where: #1a8fd1;
+    --when:  #7c3fe8;
+    --how:   #d41a8a;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    min-height: 100vh;
+    padding: 48px 20px 120px;
+  }
+
+  /* ===== HEADER ===== */
+  header {
+    text-align: center;
+    margin-bottom: 52px;
+    position: relative;
+  }
+
+  .ai-characters {
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 0px;
+    margin-bottom: 16px;
+  }
+
+  .ai-char {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .ai-char:nth-child(1) { animation-delay: 0s; }
+  .ai-char:nth-child(2) { animation-delay: 0.4s; }
+  .ai-char:nth-child(3) { animation-delay: 0.8s; }
+  .ai-char:nth-child(4) { animation-delay: 1.2s; }
+  .ai-char:nth-child(5) { animation-delay: 1.6s; }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50%       { transform: translateY(-6px); }
+  }
+
+  .ai-face {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.6rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    border: 2px solid #fff;
+  }
+
+  .ai-face.chatgpt  { background: linear-gradient(135deg, #10a37f, #0d8a6b); }
+  .ai-face.gemini   { background: linear-gradient(135deg, #4285f4, #ea4335); }
+  .ai-face.claude   { background: linear-gradient(135deg, #d97706, #92400e); }
+  .ai-face.copilot  { background: linear-gradient(135deg, #0078d4, #50a4e8); }
+  .ai-face.meta     { background: linear-gradient(135deg, #0866ff, #00c6ff); }
+
+  .ai-name {
+    font-size: 0.58rem;
+    color: var(--muted);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  /* 真ん中のClaudeを少し大きく */
+  .ai-char.main .ai-face {
+    width: 64px;
+    height: 64px;
+    font-size: 2rem;
+    box-shadow: 0 6px 20px rgba(217,119,6,0.3);
+  }
+
+  .ai-char.main .ai-name {
+    font-size: 0.65rem;
+    color: #d97706;
+  }
+
+  .title-area {
+    position: relative;
+    display: inline-block;
+  }
+
+  header h1 {
+    font-size: 1.9rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--text);
+    position: relative;
+  }
+
+  .sparkles {
+    position: absolute;
+    top: -8px;
+    right: -24px;
+    font-size: 1rem;
+    animation: spin 4s linear infinite;
+  }
+
+  @keyframes spin {
+    0%   { transform: rotate(0deg) scale(1); }
+    50%  { transform: rotate(180deg) scale(1.2); }
+    100% { transform: rotate(360deg) scale(1); }
+  }
+
+  header p {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    letter-spacing: 0.04em;
+  }
+
+  /* ===== SECTIONS ===== */
+  .container { max-width: 700px; margin: 0 auto; }
+
+  .section {
+    margin-bottom: 12px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+  }
+
+  .section-header:hover { background: var(--surface2); }
+
+  .section-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    padding: 3px 10px;
+    border-radius: 6px;
+    color: #fff;
+    min-width: 62px;
+    text-align: center;
+  }
+
+  .what-tag  { background: var(--what); }
+  .why-tag   { background: var(--why); }
+  .who-tag   { background: var(--who); }
+  .where-tag { background: var(--where); }
+  .when-tag  { background: var(--when); }
+  .how-tag   { background: var(--how); }
+
+  .section-name {
+    font-size: 0.9rem;
+    font-weight: 700;
+    flex: 1;
+    color: var(--text);
+  }
+
+  .section-filled {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem;
+    color: var(--muted);
+  }
+
+  .chevron {
+    color: var(--muted);
+    font-size: 0.8rem;
+    transition: transform 0.2s;
+  }
+
+  .section.open .chevron { transform: rotate(180deg); }
+
+  .section-body {
+    display: none;
+    padding: 4px 20px 24px;
+    border-top: 1.5px solid var(--border);
+  }
+
+  .section.open .section-body { display: block; }
+
+  /* ===== QUESTIONS ===== */
+  .question { margin-top: 18px; }
+
+  .question label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-bottom: 8px;
+    letter-spacing: 0.03em;
+    font-weight: 500;
+  }
+
+  .question label .required {
+    font-size: 0.68rem;
+    color: var(--what);
+    margin-left: 6px;
+    font-weight: 700;
+  }
+
+  .question label .optional {
+    font-size: 0.68rem;
+    color: var(--border);
+    margin-left: 6px;
+  }
+
+  /* ===== CHIPS ===== */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .chip {
+    padding: 6px 14px;
+    border-radius: 100px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.78rem;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.12s;
+    white-space: nowrap;
+  }
+
+  .chip:hover { border-color: var(--text); color: var(--text); }
+  .chip.on { color: #fff; border-color: transparent; }
+
+  .what-chip.on  { background: var(--what); }
+  .why-chip.on   { background: var(--why); }
+  .who-chip.on   { background: var(--who); }
+  .where-chip.on { background: var(--where); }
+  .when-chip.on  { background: var(--when); }
+  .how-chip.on   { background: var(--how); }
+
+  /* ===== INPUTS ===== */
+  .text-input, .num-input, .free-other {
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.88rem;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .text-input, .free-other { width: 100%; }
+  .num-input { width: 110px; }
+
+  .text-input::placeholder,
+  .num-input::placeholder,
+  .free-other::placeholder { color: #ccc; }
+
+  .text-input:focus,
+  .num-input:focus,
+  .free-other:focus { border-color: var(--text); }
+
+  /* その他フリーテキスト */
+  .free-other {
+    margin-top: 8px;
+    display: none;
+    border-color: #b0b8d8;
+    background: #f8f9ff;
+    animation: fadeIn 0.2s ease;
+  }
+
+  .free-other.show { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* テーマ入力 */
+  .theme-input {
+    width: 100%;
+    background: #fff8f0;
+    border: 2px solid var(--why);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    padding: 14px 16px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .theme-input::placeholder { color: #ddd; font-weight: 400; }
+  .theme-input:focus {
+    border-color: var(--what);
+    box-shadow: 0 0 0 3px rgba(232,71,42,0.1);
+  }
+
+  .num-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .num-unit { font-size: 0.82rem; color: var(--muted); }
+
+  /* ===== GENERATE ===== */
+  .generate-btn {
+    width: 100%;
+    margin-top: 28px;
+    padding: 20px;
+    background: var(--text);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 4px 16px rgba(26,29,46,0.15);
+  }
+
+  .generate-btn:hover {
+    background: var(--what);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(232,71,42,0.25);
+  }
+
+  /* ===== OUTPUT ===== */
+  .output-wrap {
+    margin-top: 36px;
+    display: none;
+  }
+
+  .output-wrap.show {
+    display: block;
+    animation: up 0.35s ease both;
+  }
+
+  @keyframes up {
+    from { opacity:0; transform: translateY(12px); }
+    to   { opacity:1; transform: translateY(0); }
+  }
+
+  .output-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .output-box {
+    background: var(--text);
+    color: #f0f2ff;
+    border-radius: 12px;
+    padding: 28px;
+    font-size: 0.92rem;
+    line-height: 2;
+    white-space: pre-wrap;
+    word-break: break-all;
+    box-shadow: 0 4px 20px rgba(26,29,46,0.15);
+  }
+
+  .output-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+    align-items: center;
+  }
+
+  .copy-btn {
+    padding: 10px 22px;
+    background: var(--what);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  .copy-btn:hover { opacity: 0.85; }
+
+  .reset-btn {
+    padding: 10px 18px;
+    background: transparent;
+    border: 1.5px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .reset-btn:hover { border-color: var(--text); color: var(--text); }
+
+  .copied { font-size: 0.78rem; color: var(--who); display:none; }
+  .copied.show { display: inline; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="ai-characters">
+    <div class="ai-char">
+      <div class="ai-face chatgpt">🤖</div>
+      <span class="ai-name">ChatGPT</span>
+    </div>
+    <div class="ai-char">
+      <div class="ai-face gemini">✨</div>
+      <span class="ai-name">Gemini</span>
+    </div>
+    <div class="ai-char main">
+      <div class="ai-face claude">🧡</div>
+      <span class="ai-name">Claude</span>
+    </div>
+    <div class="ai-char">
+      <div class="ai-face copilot">🪁</div>
+      <span class="ai-name">Copilot</span>
+    </div>
+    <div class="ai-char">
+      <div class="ai-face meta">🦙</div>
+      <span class="ai-name">Llama</span>
+    </div>
+  </div>
+  <div class="title-area">
+    <h1>プロンプトメーカー</h1>
+    <span class="sparkles">⭐</span>
+  </div>
+  <p>答えられるところだけ埋めて「生成」を押してください　※テーマのみ必須</p>
+</header>
+
+<div class="container">
+
+  <!-- WHAT -->
+  <div class="section open" id="sec-what">
+    <div class="section-header" onclick="toggle('what')">
+      <span class="section-tag what-tag">WHAT</span>
+      <span class="section-name">何を作ってほしいか</span>
+      <span class="section-filled" id="filled-what"></span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="section-body">
+
+      <div class="question">
+        <label>テーマ・お題を教えてください<span class="required">★必須</span></label>
+        <input class="theme-input" type="text" id="what-theme" placeholder="例：初回面談後のお礼メール、来月の営業戦略、体操教室の紹介文" />
+      </div>
+
+      <div class="question">
+        <label>何を作ってほしいですか？<span class="optional">任意</span></label>
+        <div class="chips" id="what-type">
+          <button class="chip what-chip" onclick="toggleChip(this)">文章</button>
+          <button class="chip what-chip" onclick="toggleChip(this)">表</button>
+          <button class="chip what-chip" onclick="toggleChip(this)">リスト</button>
+          <button class="chip what-chip" onclick="toggleChip(this)">コード</button>
+          <button class="chip what-chip" onclick="toggleChip(this)">企画書</button>
+          <button class="chip what-chip" onclick="toggleChip(this)">メール文</button>
+          <button class="chip what-chip" onclick="toggleChip(this)">画像プロンプト</button>
+          <button class="chip what-chip other-trigger" onclick="toggleChip(this)" data-target="what-type-other">その他</button>
+        </div>
+        <input class="free-other" id="what-type-other" type="text" placeholder="具体的に入力してください" />
+      </div>
+
+      <div class="question">
+        <label>何個・何文字くらい欲しいですか？<span class="optional">任意</span></label>
+        <div class="num-row">
+          <input class="num-input" type="number" id="what-count" placeholder="例：3" min="1" />
+          <div class="chips" id="what-unit">
+            <button class="chip what-chip" onclick="toggleChip(this)">個</button>
+            <button class="chip what-chip" onclick="toggleChip(this)">文字</button>
+            <button class="chip what-chip" onclick="toggleChip(this)">行</button>
+            <button class="chip what-chip" onclick="toggleChip(this)">ページ</button>
+            <button class="chip what-chip" onclick="toggleChip(this)">指定なし</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="question">
+        <label>絶対に入れてほしい要素は？<span class="optional">任意</span></label>
+        <input class="text-input" type="text" id="what-must" placeholder="例：価格・納期・保証内容" />
+      </div>
+
+      <div class="question">
+        <label>絶対に入れないでほしいことは？<span class="optional">任意</span></label>
+        <input class="text-input" type="text" id="what-ng" placeholder="例：専門用語・競合他社名" />
+      </div>
+
+      <div class="question">
+        <label>参考にしてほしい例・トーンは？<span class="optional">任意</span></label>
+        <input class="text-input" type="text" id="what-ref" placeholder="例：〇〇のようなトーンで" />
+      </div>
+
+    </div>
+  </div>
+
+  <!-- WHY -->
+  <div class="section" id="sec-why">
+    <div class="section-header" onclick="toggle('why')">
+      <span class="section-tag why-tag">WHY</span>
+      <span class="section-name">何のために</span>
+      <span class="section-filled" id="filled-why"></span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="section-body">
+
+      <div class="question">
+        <label>これは最終的に何に使いますか？<span class="optional">任意</span></label>
+        <div class="chips" id="why-use">
+          <button class="chip why-chip" onclick="toggleChip(this)">提案・営業</button>
+          <button class="chip why-chip" onclick="toggleChip(this)">社内共有</button>
+          <button class="chip why-chip" onclick="toggleChip(this)">SNS投稿</button>
+          <button class="chip why-chip" onclick="toggleChip(this)">業務効率化</button>
+          <button class="chip why-chip" onclick="toggleChip(this)">学習・勉強</button>
+          <button class="chip why-chip other-trigger" onclick="toggleChip(this)" data-target="why-use-other">その他</button>
+        </div>
+        <input class="free-other" id="why-use-other" type="text" placeholder="具体的に入力してください" />
+      </div>
+
+      <div class="question">
+        <label>読む・使う相手は誰ですか？<span class="optional">任意</span></label>
+        <input class="text-input" type="text" id="why-reader" placeholder="例：上司・見込み客・一般消費者" />
+      </div>
+
+      <div class="question">
+        <label>その相手の知識レベルは？<span class="optional">任意</span></label>
+        <div class="chips" id="why-level">
+          <button class="chip why-chip" onclick="toggleChip(this)">素人</button>
+          <button class="chip why-chip" onclick="toggleChip(this)">一般人</button>
+          <button class="chip why-chip" onclick="toggleChip(this)">業界人</button>
+          <button class="chip why-chip" onclick="toggleChip(this)">専門家</button>
+        </div>
+      </div>
+
+      <div class="question">
+        <label>相手にどんな感情・行動を起こしてほしいですか？<span class="optional">任意</span></label>
+        <input class="text-input" type="text" id="why-action" placeholder="例：購買意欲を高めたい・安心させたい" />
+      </div>
+
+    </div>
+  </div>
+
+  <!-- WHO -->
+  <div class="section" id="sec-who">
+    <div class="section-header" onclick="toggle('who')">
+      <span class="section-tag who-tag">WHO</span>
+      <span class="section-name">私は誰か</span>
+      <span class="section-filled" id="filled-who"></span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="section-body">
+
+      <div class="question">
+        <label>あなたの役職・立場は？<span class="optional">任意</span></label>
+        <input class="text-input" type="text" id="who-role" placeholder="例：営業マン・フリーランスデザイナー・経営者" />
+      </div>
+
+      <div class="question">
+        <label>業種・業態は？<span class="optional">任意</span></label>
+        <input class="text-input" type="text" id="who-industry" placeholder="例：不動産・IT・飲食・コンサル" />
+      </div>
+
+      <div class="question">
+        <label>Claudeにどんな役を演じてほしいですか？<span class="optional">任意</span></label>
+        <div class="chips" id="who-claude">
+          <button class="chip who-chip" onclick="toggleChip(this)">コンサルタント</button>
+          <button class="chip who-chip" onclick="toggleChip(this)">編集者</button>
+          <button class="chip who-chip" onclick="toggleChip(this)">コピーライター</button>
+          <button class="chip who-chip" onclick="toggleChip(this)">プログラマー</button>
+          <button class="chip who-chip" onclick="toggleChip(this)">先生</button>
+          <button class="chip who-chip" onclick="toggleChip(this)">指定なし</button>
+          <button class="chip who-chip other-trigger" onclick="toggleChip(this)" data-target="who-claude-other">その他</button>
+        </div>
+        <input class="free-other" id="who-claude-other" type="text" placeholder="具体的に入力してください" />
+      </div>
+
+    </div>
+  </div>
+
+  <!-- WHERE -->
+  <div class="section" id="sec-where">
+    <div class="section-header" onclick="toggle('where')">
+      <span class="section-tag where-tag">WHERE</span>
+      <span class="section-name">どこで使うか</span>
+      <span class="section-filled" id="filled-where"></span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="section-body">
+
+      <div class="question">
+        <label>どのプラットフォーム・媒体で使いますか？<span class="optional">任意</span></label>
+        <div class="chips" id="where-platform">
+          <button class="chip where-chip" onclick="toggleChip(this)">メール</button>
+          <button class="chip where-chip" onclick="toggleChip(this)">SNS</button>
+          <button class="chip where-chip" onclick="toggleChip(this)">Word・資料</button>
+          <button class="chip where-chip" onclick="toggleChip(this)">スライド</button>
+          <button class="chip where-chip" onclick="toggleChip(this)">Web・LP</button>
+          <button class="chip where-chip" onclick="toggleChip(this)">口頭発表</button>
+          <button class="chip where-chip other-trigger" onclick="toggleChip(this)" data-target="where-platform-other">その他</button>
+        </div>
+        <input class="free-other" id="where-platform-other" type="text" placeholder="具体的に入力してください" />
+      </div>
+
+      <div class="question">
+        <label>エリア・市場は？<span class="optional">任意</span></label>
+        <div class="chips" id="where-area">
+          <button class="chip where-chip" onclick="toggleChip(this)">日本国内</button>
+          <button class="chip where-chip" onclick="toggleChip(this)">特定地域</button>
+          <button class="chip where-chip" onclick="toggleChip(this)">グローバル</button>
+          <button class="chip where-chip" onclick="toggleChip(this)">指定なし</button>
+          <button class="chip where-chip other-trigger" onclick="toggleChip(this)" data-target="where-area-other">その他</button>
+        </div>
+        <input class="free-other" id="where-area-other" type="text" placeholder="具体的に入力してください" />
+      </div>
+
+      <div class="question">
+        <label>文字数制限はありますか？<span class="optional">任意</span></label>
+        <div class="num-row">
+          <input class="num-input" type="number" id="where-limit" placeholder="例：140" />
+          <span class="num-unit">文字以内</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- WHEN -->
+  <div class="section" id="sec-when">
+    <div class="section-header" onclick="toggle('when')">
+      <span class="section-tag when-tag">WHEN</span>
+      <span class="section-name">いつ使うか</span>
+      <span class="section-filled" id="filled-when"></span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="section-body">
+
+      <div class="question">
+        <label>いつ使いますか？<span class="optional">任意</span></label>
+        <div class="chips" id="when-timing">
+          <button class="chip when-chip" onclick="toggleChip(this)">今すぐ</button>
+          <button class="chip when-chip" onclick="toggleChip(this)">今日中</button>
+          <button class="chip when-chip" onclick="toggleChip(this)">今週中</button>
+          <button class="chip when-chip" onclick="toggleChip(this)">来月</button>
+          <button class="chip when-chip" onclick="toggleChip(this)">指定なし</button>
+          <button class="chip when-chip other-trigger" onclick="toggleChip(this)" data-target="when-timing-other">その他</button>
+        </div>
+        <input class="free-other" id="when-timing-other" type="text" placeholder="具体的に入力してください" />
+      </div>
+
+      <div class="question">
+        <label>一回限り？繰り返し使う？<span class="optional">任意</span></label>
+        <div class="chips" id="when-repeat">
+          <button class="chip when-chip" onclick="toggleChip(this)">一回限り</button>
+          <button class="chip when-chip" onclick="toggleChip(this)">テンプレとして繰り返し使う</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- HOW -->
+  <div class="section" id="sec-how">
+    <div class="section-header" onclick="toggle('how')">
+      <span class="section-tag how-tag">HOW</span>
+      <span class="section-name">どんな形式・スタイルで</span>
+      <span class="section-filled" id="filled-how"></span>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="section-body">
+
+      <div class="question">
+        <label>出力形式は？<span class="optional">任意</span></label>
+        <div class="chips" id="how-format">
+          <button class="chip how-chip" onclick="toggleChip(this)">箇条書き</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">表</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">文章（段落）</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">コード</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">Markdown</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">指定なし</button>
+          <button class="chip how-chip other-trigger" onclick="toggleChip(this)" data-target="how-format-other">その他</button>
+        </div>
+        <input class="free-other" id="how-format-other" type="text" placeholder="具体的に入力してください" />
+      </div>
+
+      <div class="question">
+        <label>文章のトーンは？<span class="optional">任意</span></label>
+        <div class="chips" id="how-tone">
+          <button class="chip how-chip" onclick="toggleChip(this)">柔らかい・親しみやすい</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">フラット・ニュートラル</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">硬い・フォーマル</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">関西弁</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">指定なし</button>
+          <button class="chip how-chip other-trigger" onclick="toggleChip(this)" data-target="how-tone-other">その他</button>
+        </div>
+        <input class="free-other" id="how-tone-other" type="text" placeholder="具体的に入力してください" />
+      </div>
+
+      <div class="question">
+        <label>長さ感は？<span class="optional">任意</span></label>
+        <div class="chips" id="how-length">
+          <button class="chip how-chip" onclick="toggleChip(this)">一言で</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">短め</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">普通</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">詳しく</button>
+        </div>
+      </div>
+
+      <div class="question">
+        <label>最初に結論を出してほしいですか？<span class="optional">任意</span></label>
+        <div class="chips" id="how-conclusion">
+          <button class="chip how-chip" onclick="toggleChip(this)">はい、結論から</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">いいえ、順を追って</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">どちらでも</button>
+        </div>
+      </div>
+
+      <div class="question">
+        <label>出力の前に確認・質問をしてほしいですか？<span class="optional">任意</span></label>
+        <div class="chips" id="how-confirm">
+          <button class="chip how-chip" onclick="toggleChip(this)">してほしい</button>
+          <button class="chip how-chip" onclick="toggleChip(this)">いらない、そのまま出して</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <button class="generate-btn" onclick="generate()">✨ プロンプトを生成する</button>
+
+  <div class="output-wrap" id="outputWrap">
+    <div class="output-label">生成されたプロンプト</div>
+    <div class="output-box" id="outputBox"></div>
+    <div class="output-actions">
+      <button class="copy-btn" onclick="copyText()">コピーする</button>
+      <button class="reset-btn" onclick="resetAll()">最初からやり直す</button>
+      <span class="copied" id="copiedMsg">✓ コピーしました</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function toggle(id) {
+    document.getElementById('sec-' + id).classList.toggle('open');
+  }
+
+  function toggleChip(btn) {
+    btn.classList.toggle('on');
+    // その他トリガーの場合、フリーテキストを表示/非表示
+    if (btn.classList.contains('other-trigger')) {
+      const targetId = btn.getAttribute('data-target');
+      const target = document.getElementById(targetId);
+      if (target) {
+        if (btn.classList.contains('on')) {
+          target.classList.add('show');
+          target.focus();
+        } else {
+          target.classList.remove('show');
+          target.value = '';
+        }
+      }
+    }
+    updateFilled();
+  }
+
+  function getChips(id) {
+    const el = document.getElementById(id);
+    if (!el) return [];
+    return [...el.querySelectorAll('.chip.on:not(.other-trigger)')].map(c => c.textContent);
+  }
+
+  function getChipsWithOther(chipGroupId, otherId) {
+    const chips = getChips(chipGroupId);
+    const otherEl = document.getElementById(otherId);
+    const otherVal = otherEl ? otherEl.value.trim() : '';
+    if (otherVal) chips.push(otherVal);
+    return chips;
+  }
+
+  function getInput(id) {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : '';
+  }
+
+  function updateFilled() {
+    ['what','why','who','where','when','how'].forEach(s => {
+      const el = document.getElementById('filled-' + s);
+      if (!el) return;
+      let count = 0;
+      document.querySelectorAll(`#sec-${s} .chip.on`).forEach(() => count++);
+      document.querySelectorAll(`#sec-${s} input`).forEach(i => { if(i.value.trim()) count++; });
+      el.textContent = count > 0 ? `${count}項目入力済み` : '';
+    });
+  }
+
+  document.querySelectorAll('input').forEach(el => el.addEventListener('input', updateFilled));
+
+  function generate() {
+    const theme = getInput('what-theme');
+    if (!theme) {
+      document.getElementById('what-theme').focus();
+      document.getElementById('what-theme').style.borderColor = 'var(--what)';
+      setTimeout(() => document.getElementById('what-theme').style.borderColor = 'var(--why)', 1500);
+      alert('テーマ・お題を入力してください（必須）');
+      return;
+    }
+
+    const lines = [];
+
+    // Claude役割
+    const claudeRole = getChipsWithOther('who-claude', 'who-claude-other').filter(v => v !== '指定なし');
+    if (claudeRole.length) lines.push(`あなたは優秀な${claudeRole.join('・')}です。`);
+
+    // WHO
+    const whoRole = getInput('who-role');
+    const whoIndustry = getInput('who-industry');
+    if (whoRole || whoIndustry) {
+      let line = '私は';
+      if (whoIndustry) line += `${whoIndustry}業界の`;
+      if (whoRole) line += whoRole;
+      line += 'です。';
+      lines.push(line);
+    }
+
+    // WHERE area
+    const whereArea = getChipsWithOther('where-area', 'where-area-other').filter(v => v !== '指定なし');
+    if (whereArea.length) lines.push(`対象エリア：${whereArea.join('・')}`);
+
+    // WHY
+    const whyUse    = getChipsWithOther('why-use', 'why-use-other');
+    const whyReader = getInput('why-reader');
+    const whyLevel  = getChips('why-level');
+    const whyAction = getInput('why-action');
+    if (whyUse.length || whyReader || whyAction) {
+      let line = '';
+      if (whyUse.length) line += `${whyUse.join('・')}のために、`;
+      if (whyReader) line += whyReader;
+      if (whyLevel.length) line += `（${whyLevel.join('・')}レベル）`;
+      if (whyReader || whyLevel.length) line += '向けの';
+      line += '内容を作ってください。';
+      if (whyAction) line += `相手に「${whyAction}」という状態を生み出したいです。`;
+      lines.push(line);
+    }
+
+    // WHAT テーマ
+    lines.push(`\nテーマ：${theme}`);
+
+    // WHAT 詳細
+    const whatType  = getChipsWithOther('what-type', 'what-type-other');
+    const whatCount = getInput('what-count');
+    const whatUnit  = getChips('what-unit').filter(v => v !== '指定なし');
+    const whatMust  = getInput('what-must');
+    const whatNg    = getInput('what-ng');
+    const whatRef   = getInput('what-ref');
+
+    if (whatType.length) {
+      let line = `作ってほしいもの：${whatType.join('・')}`;
+      if (whatCount && whatUnit.length) line += `　${whatCount}${whatUnit.join('')}`;
+      else if (whatCount) line += `　${whatCount}個`;
+      lines.push(line);
+    }
+    if (whatMust) lines.push(`必ず含める要素：${whatMust}`);
+    if (whatNg)   lines.push(`含めないこと：${whatNg}`);
+    if (whatRef)  lines.push(`参考・トーン：${whatRef}`);
+
+    // WHERE platform / limit
+    const wherePlatform = getChipsWithOther('where-platform', 'where-platform-other');
+    const whereLimit    = getInput('where-limit');
+    if (wherePlatform.length) lines.push(`使用媒体：${wherePlatform.join('・')}`);
+    if (whereLimit) lines.push(`文字数上限：${whereLimit}文字以内`);
+
+    // WHEN
+    const whenTiming = getChipsWithOther('when-timing', 'when-timing-other').filter(v => v !== '指定なし');
+    const whenRepeat = getChips('when-repeat');
+    if (whenTiming.length) lines.push(`使用タイミング：${whenTiming.join('・')}`);
+    if (whenRepeat.length) lines.push(`使い方：${whenRepeat.join('・')}`);
+
+    // HOW
+    const howFormat     = getChipsWithOther('how-format', 'how-format-other').filter(v => v !== '指定なし');
+    const howTone       = getChipsWithOther('how-tone', 'how-tone-other').filter(v => v !== '指定なし');
+    const howLength     = getChips('how-length');
+    const howConclusion = getChips('how-conclusion').filter(v => v !== 'どちらでも');
+    const howConfirm    = getChips('how-confirm');
+
+    if (howFormat.length)     lines.push(`出力形式：${howFormat.join('・')}`);
+    if (howTone.length)       lines.push(`トーン：${howTone.join('・')}`);
+    if (howLength.length)     lines.push(`長さ：${howLength.join('・')}`);
+    if (howConclusion.length) lines.push(`構成：${howConclusion.join('・')}`);
+    if (howConfirm.length)    lines.push(`作業前確認：${howConfirm.join('・')}`);
+
+    document.getElementById('outputBox').textContent = lines.join('\n').trim();
+    const wrap = document.getElementById('outputWrap');
+    wrap.classList.add('show');
+    wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function copyText() {
+    navigator.clipboard.writeText(document.getElementById('outputBox').textContent).then(() => {
+      const msg = document.getElementById('copiedMsg');
+      msg.classList.add('show');
+      setTimeout(() => msg.classList.remove('show'), 2000);
+    });
+  }
+
+  function resetAll() {
+    document.querySelectorAll('.chip.on').forEach(c => c.classList.remove('on'));
+    document.querySelectorAll('input').forEach(i => i.value = '');
+    document.querySelectorAll('.free-other.show').forEach(el => el.classList.remove('show'));
+    document.getElementById('outputWrap').classList.remove('show');
+    updateFilled();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+</script>
+</body>
+</html>
